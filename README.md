@@ -1,97 +1,167 @@
+[English](./README.md) | [简体中文](./README.zh-CN.md)
+
 # GrepBuddy
 
-GrepBuddy（命令 `grepbuddy` / `gb`）是面向终端的编码智能体：在受控沙箱中执行命令，编辑前自动快照、随时回滚，并把 token 成本控制在可预期范围内。
+GrepBuddy (commands `grepbuddy` / `gb`) is a terminal-native coding agent: it runs commands inside a controlled sandbox, snapshots files before every edit for one-key rollback, and keeps token costs predictable.
 
-> 本仓库仅发布编译产物、安装脚本与发行说明，不包含源代码。
+## Key Features
 
-## 安装
+- **Your data stays yours, ready to move**: configuration (TOML), session transcripts, and memory files (Markdown) are plain, human-readable files on your machine, all under `~/.grepbuddy/` — never locked in a private cloud or exported as an opaque blob. Work you finish in GrepBuddy and the memories it builds up can be handed to other agents for verification or continuation; switching models, tools, or machines, your data comes along.
+- **Switch models freely**: a built-in catalog of popular models, switchable via the `Tab` picker; OpenAI Chat Completions-compatible and Anthropic-protocol private/self-hosted endpoints are supported — no single-vendor lock-in.
+- **Terminal-native TUI**: a single binary with zero runtime dependencies; inline mode (output flows into the terminal scrollback) and fullscreen mode (in-app scrolling), auto-adapting to IDE integrated terminals.
+- **Safe command execution**: commands run under a allowlist/approval-prompt mechanism — anything uncertain asks first; workspace writes support approval levels (once / each / off).
+- **Rollback-safe edits**: files are snapshotted before every edit, so you can let the model edit boldly and roll back in one step when something goes wrong.
+- **Context and cost under control**: automatic context compaction, session budgets, and visible token usage keep long sessions from running away.
+- **MCP tool extensions**: connect MCP tool servers via `~/.grepbuddy/mcp.json` to extend retrieval and execution capabilities.
+- **Skills / commands / memory**: the skills, commands, rules, and memory directories under `~/.grepbuddy/` are user-owned assets, invoked directly as slash commands; project-level and user-level memory are managed separately.
+- **Persistent sessions**: sessions are saved automatically and can be restored after a restart, with model / thinking level and other metadata recovered.
+- **One-command update / uninstall**: `gb --update` upgrades in place; `gb --uninstall` removes the binary and cleans up PATH; npm installs go through the npm lifecycle.
 
-### 方式一：npm（推荐）
+> This repository publishes compiled artifacts, installers, and release notes only; source code is not included.
+
+## Installation
+
+### Option 1: npm (recommended)
 
 ```bash
 npm i -g @grepbuddy/code
 ```
 
-### 方式二：一键脚本（GitHub）
+### Option 2: One-line script (macOS / Linux, GitHub)
 
 ```bash
 curl -fsSL https://github.com/grepbuddy/grepbuddy-code/releases/latest/download/install.sh | sh
 ```
 
-### 方式三：一键脚本（Gitee）
+The installer tries both GitHub and Gitee automatically: if the primary source (GitHub) is unreachable, it retries every download (version lookup, archive, checksum) from Gitee before giving up — useful where GitHub access is unstable.
+
+### Option 3: One-line script (macOS / Linux, Gitee, for mainland China)
+
+When GitHub itself is unreachable, start from Gitee instead — the installer then downloads everything from Gitee (and can still fall back to GitHub):
 
 ```bash
-# 将 v0.7.12 替换为要安装的版本（见 Releases 页面）
-curl -fsSL https://gitee.com/grepbuddy/grepbuddy-code/releases/download/v0.7.12/install.sh | sh
+# v0.7.40 is an example; replace with the actual version from the Releases page
+curl -fsSL https://gitee.com/grepbuddy/grepbuddy-code/releases/download/v0.7.40/install.sh | sh
 ```
 
-安装器会识别当前平台，下载对应压缩包，并把 `grepbuddy` 与短名 `gb` 装到 `~/.cargo/bin` 或 `~/.local/bin`，同时写入 `PATH`。
+The Unix installer detects the current platform, downloads the matching archive, and installs `grepbuddy` (with the short alias `gb`) into `~/.cargo/bin` or `~/.local/bin`, adding it to your `PATH`.
 
-## 快速开始
+### Option 4: Windows (PowerShell one-liner)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/grepbuddy/grepbuddy-code/releases/latest/download/install.ps1 | iex"
+```
+
+The same auto-fallback applies on Windows: if the primary host fails, the installer retries the other one automatically.
+
+Pinned version (Gitee, for mainland China):
+
+```powershell
+# v0.7.40 is an example; replace with the actual version from the Releases page
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://gitee.com/grepbuddy/grepbuddy-code/releases/download/v0.7.40/install.ps1 | iex"
+```
+
+You can also download `grepbuddy-<version>-windows-x86_64.zip` and double-click `install.cmd` for an offline install.
+
+The Windows installer defaults to `%LOCALAPPDATA%\grepbuddy\bin` and adds it to the current user's `PATH` (no administrator rights or Git Bash required); it supports `-Prefix D:\bin`, `-NoPath`, and `-Uninstall`, and `-Prefix .` installs into the current directory.
+
+## Quick Start
 
 ```bash
-gb --version          # 查看版本
-gb                    # 启动交互界面
-gb --help             # 查看全部参数
+gb --version          # show version
+gb                    # start the interactive UI
+gb --help             # show all options
 ```
 
-首次使用需要配置模型与 API Key，可通过参数传入，也可写入配置文件（默认 `~/.gitdbg/config.toml`）：
+First use requires configuring a model and API key. On first launch, GrepBuddy creates the config directory and `config.toml` under `~/.grepbuddy/`, pre-filled with all built-in model entries (`id`, `name`; `api_key` empty). Just fill in `api_key` for the model you want to use; `name` is free to edit:
 
-```bash
-gb --model <model-id> --api-key <your-key>
+```toml
+# ~/.grepbuddy/config.toml
+[[models]]
+id = "deepseek-v4-flash"
+name = "DeepSeek"
+api_key = "sk-..."
 ```
 
-## 常用参数
+- Leave unconfigured models with `api_key = ""` — no need to delete them.
+- Press Tab in the UI to open the model picker; selecting a model without a key prompts you to paste one and writes it to the config automatically.
+- You can also switch at the top level of `~/.grepbuddy/config.toml`: `model = "<model-id>"`.
 
-| 参数 | 说明 |
+### Private / self-hosted models
+
+Models beyond the built-in catalog or private endpoints are supported (OpenAI Chat Completions compatible; for the Anthropic protocol set `api = "anthropic-messages"`). Append a `[[models]]` entry to `~/.grepbuddy/config.toml`:
+
+```toml
+[[models]]
+id = "my-private-model"            # the model field in the request body
+name = "My Private Model"          # display name, optional (defaults to id)
+base_url = "http://192.168.1.10:8000/v1/"
+api_key = "sk-..."                 # plaintext key (recommended); or use api_key_env to point to an env var
+# api_key_env = "MY_API_KEY"       # either api_key or api_key_env; api_key wins
+context_window = 128000            # optional, defaults to 128K
+```
+
+- For unauthenticated local services (e.g. Ollama / vLLM), a placeholder works: `api_key = "dummy"`.
+- To route a built-in model through a private gateway, add an entry with the same `id` to override the built-in endpoint; the remaining specs (context window, etc.) are inherited from the built-in catalog.
+- Restart, or select it in the model picker, to start using it.
+
+## Common Options
+
+| Option | Description |
 |---|---|
-| `-m, --model <id>` | 指定模型，未指定时使用内置默认 |
-| `--api-key <key>` | API Key，未指定时按 provider 从环境变量读取 |
-| `--temperature <f>` | 温度参数 |
-| `--max-tokens <n>` | 最大输出 token |
-| `--thinking <off\|high\|max>` | 思考级别 |
-| `--cwd <dir>` | 工作目录（默认当前目录） |
-| `--config <path>` | 配置文件路径（默认 `~/.gitdbg/config.toml`） |
-| `--mcp-config <path>` | MCP 配置文件路径（默认 `~/.gitdbg/mcp.json`） |
-| `--system <text>` | 自定义系统提示词 |
-| `--inline` / `--fullscreen` | 强制内联 / 全屏渲染形态 |
+| `--max-tokens <n>` | Max output tokens |
+| `--cwd <dir>` | Working directory (defaults to the current directory) |
+| `--inline` / `--fullscreen` | Force inline / fullscreen rendering mode |
+| `--update` | Check for and upgrade to the latest release, then exit |
+| `--uninstall` | Uninstall (npm installs are told to use npm uninstall) |
 
-## 支持平台
+Model, API key, MCP config, and other runtime settings are configured in `~/.grepbuddy/config.toml`.
 
-- macOS arm64
+## Supported Platforms
 
-其他平台的版本将在后续发布。
+- macOS arm64 / x64 (macOS 11 Big Sur or later)
+- Linux x64 / arm64 (glibc ≥ 2.17, i.e. CentOS 7 / Ubuntu 16.04 or later; subject to the build machine's glibc — see the release docs)
+- Windows x64 (Windows 10 1809+ / Server 2019+; installer requires PowerShell 5.1+)
 
-## 更新与卸载
+Other platforms (e.g. Windows ARM64, musl statically linked Linux) will follow in future releases.
+
+## Update & Uninstall
 
 ```bash
-grepbuddy-update                                  # 检查并升级到最新 Release（安装时已内置）
-curl -fsSL <install.sh> | sh --uninstall          # 通过安装器卸载
-npm uninstall -g @grepbuddy/code                  # 若通过 npm 安装
+gb --update                                       # check for and install the latest release
+gb --uninstall                                    # remove the binary and clean up PATH
+npm uninstall -g @grepbuddy/code                  # if installed via npm
 ```
 
-## 发行资产
+## Release Assets
 
-每个 Release 包含：
+Each release includes:
 
-- `grepbuddy-<version>-<platform>.tar.gz` — 预编译二进制 + 安装器 + 第三方许可清单
-- `install.sh` — 单文件安装器
-- `grepbuddy-<version>-<platform>.tar.gz.sha256` — 校验和
+- `grepbuddy-<version>-<platform>.tar.gz` — prebuilt binary + installer + third-party license notices (macOS / Linux)
+- `grepbuddy-<version>-windows-x86_64.zip` — offline installer package (`grepbuddy.exe` + `install.ps1` + `install.cmd`)
+- `install.sh` — single-file Unix installer
+- `install.ps1` / `install.cmd` — single-file Windows installers (PowerShell one-liner / double-click install)
+- `*.sha256` — checksums for the corresponding archives
 
-校验下载：
+Verify a download:
 
 ```bash
 shasum -a 256 -c grepbuddy-<version>-<platform>.tar.gz.sha256
 ```
 
-第三方依赖的许可证清单见压缩包内的 `THIRD-PARTY-NOTICES.md`。
+```powershell
+Get-FileHash .\grepbuddy-<version>-windows-x86_64.zip -Algorithm SHA256
+# Compare with the value in grepbuddy-<version>-windows-x86_64.zip.sha256
+```
 
-## 许可证
+Third-party license notices are in `THIRD-PARTY-NOTICES.md` inside the archives.
 
-本软件为专有软件，采用 GrepBuddy 最终用户许可协议（EULA），详见 [LICENSE](./LICENSE)。
+## License
 
-- 个人可免费使用，包括用于本人的工作场景。
-- 企业统一部署、集中管理、多用户共享及企业功能需商业授权。
-- 禁止再分发、贴牌、反向工程及以 SaaS/托管方式对外提供。
+This is proprietary software licensed under the GrepBuddy End User License Agreement (EULA); see [LICENSE](./LICENSE).
 
-商业授权与合作请联系项目主页公布的联系方式。
+- Free for personal use, including for your own work.
+- Enterprise-wide deployment, centralized management, multi-user sharing, and enterprise features require a commercial license.
+- Redistribution, rebranding, reverse engineering, and offering it as a SaaS/hosted service are prohibited.
+
+For commercial licensing and partnerships, contact us via the channels listed on the project homepage.
