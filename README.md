@@ -6,15 +6,17 @@ GrepBuddy (commands `grepbuddy` / `gb`) is a terminal-native coding agent: it ru
 
 ## Key Features
 
-- **Your data stays yours, ready to move**: configuration (TOML), session transcripts, and memory files (Markdown) are plain, human-readable files on your machine, all under `~/.grepbuddy/` — never locked in a private cloud or exported as an opaque blob. Work you finish in GrepBuddy and the memories it builds up can be handed to other agents for verification or continuation; switching models, tools, or machines, your data comes along.
+- **Your data belongs to you**: configuration (TOML), session transcripts, and memory files (Markdown) are plain, human-readable files on your machine, all under `~/.grepbuddy/`. Tasks you finish in GrepBuddy can be handed to other agents for verification or continuation.
 - **Switch models freely**: a built-in catalog of popular models, switchable via the `Tab` picker; OpenAI Chat Completions-compatible and Anthropic-protocol private/self-hosted endpoints are supported — no single-vendor lock-in.
 - **Terminal-native TUI**: a single binary with zero runtime dependencies; inline mode (output flows into the terminal scrollback) and fullscreen mode (in-app scrolling), auto-adapting to IDE integrated terminals.
+- **Small footprint, low resource use**: a single self-contained binary with no runtime to install — the download is small, startup is near-instant, and memory usage stays low.
 - **Safe command execution**: commands run under a allowlist/approval-prompt mechanism — anything uncertain asks first; workspace writes support approval levels (once / each / off).
 - **Rollback-safe edits**: files are snapshotted before every edit, so you can let the model edit boldly and roll back in one step when something goes wrong.
 - **Context and cost under control**: automatic context compaction, session budgets, and visible token usage keep long sessions from running away.
 - **MCP tool extensions**: connect MCP tool servers via `~/.grepbuddy/mcp.json` to extend retrieval and execution capabilities.
 - **Skills / commands / memory**: the skills, commands, rules, and memory directories under `~/.grepbuddy/` are user-owned assets, invoked directly as slash commands; project-level and user-level memory are managed separately.
 - **Persistent sessions**: sessions are saved automatically and can be restored after a restart, with model / thinking level and other metadata recovered.
+- **Multiple instances side by side**: launch as many GrepBuddy processes as you like in separate terminals to work on different tasks in parallel; every session is guarded by a cross-process file lock, so a second instance trying to open the same session is rejected with a clear error instead of overwriting its history.
 - **One-command update / uninstall**: `gb --update` upgrades in place; `gb --uninstall` removes the binary and cleans up PATH; npm installs go through the npm lifecycle.
 
 > This repository publishes compiled artifacts, installers, and release notes only; source code is not included.
@@ -104,6 +106,45 @@ context_window = 128000            # optional, defaults to 128K
 - For unauthenticated local services (e.g. Ollama / vLLM), a placeholder works: `api_key = "dummy"`.
 - To route a built-in model through a private gateway, add an entry with the same `id` to override the built-in endpoint; the remaining specs (context window, etc.) are inherited from the built-in catalog.
 - Restart, or select it in the model picker, to start using it.
+
+## Usage
+
+After `gb` starts, describe your task in the input box and press `Enter` to submit; while a task is running, `Enter` inserts a newline instead of submitting. `Ctrl+G` (default `Alt+G` on Windows) closes the topmost popup / clears the selection / cancels the current task; `Ctrl+D` exits.
+
+### Configure a Model and API Key
+
+1. Press `Tab` to focus the model name in the status bar (`Tab` cycles model → thinking level → input box; `Shift+Tab` cycles backwards and lands on the thinking level first), then press `Enter` to open the model picker.
+2. Pick a model with `↑` / `↓`, or type to filter. With an empty filter, press `e` to edit that model's API key.
+3. Selecting a model without a key opens a key prompt: paste the key and press `Enter` — it is written to `~/.grepbuddy/config.toml` and the model switches automatically.
+
+You can also set `api_key` directly on the matching `[[models]]` entry in `~/.grepbuddy/config.toml`.
+
+### Set the Thinking Level
+
+Thinking levels are `off` / `low` / `high` / `max` / `auto`:
+
+- In the UI: press `Shift+Tab` to focus the `thinking:` value in the status bar, then press `Enter` to cycle levels (applies immediately and is written back to the config).
+- In the config file: set `thinking = "high"` at the top level of `~/.grepbuddy/config.toml`.
+
+### Built-in Commands
+
+Type `/` to open command completion (`↑` / `↓` to select, `Tab` to complete, `Enter` to run):
+
+| Command | Description |
+|---|---|
+| `/help` | Show help and shortcuts |
+| `/new-session` | Start a new session (no inherited context; the old session remains available via `/sessions`) |
+| `/sessions` | Switch to a previous session (replays its conversation) |
+| `/model [model-id]` | Switch model; without an argument opens the picker, with an argument switches directly |
+| `/screen [inline\|fullscreen]` | Switch rendering mode (inline ↔ fullscreen) |
+| `/open <Class\|method>` | Jump to a file by symbol (e.g. `/open HotelSupplierEnum`) |
+| `/skills` | List loaded skills and run the selected one |
+| `/goal <goal> [/r turns]` | Set a long-running goal and auto-advance; `/goal stop` stops it |
+| `/user_memory` | Show user memory (file paths + sections) |
+| `/project_memory` | Show project memory (file paths + sections) |
+| `/update` | Check for and upgrade to the latest release |
+
+Beyond built-ins, each `<project>/.grepbuddy/commands/*.md` (or `~/.grepbuddy/commands/*.md`) file name becomes a command invoked as `/<name>`; `~/.grepbuddy/skills/<name>/SKILL.md` (or project-level `.grepbuddy/skills/`) is invoked the same way and can also be auto-selected by the model based on its description.
 
 ## Common Options
 
